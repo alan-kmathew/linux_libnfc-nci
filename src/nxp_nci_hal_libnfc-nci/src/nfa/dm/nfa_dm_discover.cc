@@ -228,8 +228,10 @@ static uint8_t nfa_dm_get_rf_discover_config(
     if (num_params >= max_params) return num_params;
   }
 
-  /* Check polling B' */
-  if (dm_disc_mask & NFA_DM_DISC_MASK_P_B_PRIME) {
+  /* Check polling B' - SKIPPED: PN7160 firmware 12.50.5 rejects POLL_B_PRIME (0x74)
+   * with NCI_STATUS_SYNTAX_ERROR (0x05). The proprietary B' poll type is not
+   * supported by this NFCC, so omit the entry from the RF_DISCOVER list. */
+  if (false && (dm_disc_mask & NFA_DM_DISC_MASK_P_B_PRIME)) {
     disc_params[num_params].type = NFC_DISCOVERY_TYPE_POLL_B_PRIME;
     disc_params[num_params].frequency = p_nfa_dm_rf_disc_freq_cfg->pbp;
     num_params++;
