@@ -297,6 +297,29 @@ int nfcHce_sendCommand(unsigned char* command, unsigned int command_length)
     }
 }
 
+// Forward declaration
+extern tNFA_STATUS NFA_CeConfigureLocalTag(tNFA_PROTOCOL_MASK protocol_mask,
+                                    uint8_t* p_ndef_data,
+                                    uint16_t ndef_cur_size,
+                                    uint16_t ndef_max_size, bool read_only,
+                                    uint8_t uid_len, uint8_t* p_uid);
+
+int nfcHce_configureLocalTag(unsigned char* p_ndef_data,
+                             unsigned short ndef_cur_size,
+                             unsigned short ndef_max_size,
+                             int read_only)
+{
+    // NFA_PROTOCOL_MASK_ISO_DEP = 0x08 for T4T
+    tNFA_STATUS status = NFA_CeConfigureLocalTag(
+        0x08,
+        (uint8_t*)p_ndef_data,
+        (uint16_t)ndef_cur_size,
+        (uint16_t)ndef_max_size,
+        read_only ? true : false,
+        0, NULL);
+    return (status == NFA_STATUS_OK) ? 0 : -1;
+}
+
 int nfcHo_registerCallback(nfcHandoverCallback_t *callback)
 {
     return nativeNfcHO_registerCallback(callback);
