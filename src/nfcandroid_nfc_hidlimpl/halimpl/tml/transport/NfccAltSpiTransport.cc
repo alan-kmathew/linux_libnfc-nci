@@ -227,43 +227,26 @@ int NfccAltSpiTransport::Read(void* pDevHandle, uint8_t* pBuffer,
       select((int)((intptr_t)pDevHandle + (int)1), &rfds, NULL, NULL, &tv);
   if (ret_Select < 0) {
     NXPLOG_TML_E("spi select() errno : %x", errno);
-    // As a fallback, try to proceed with a direct read
-  }
-  // If select timed out or is not supported by spidev, proceed with a best-effort read
-  {
+    return -1;
+  } else if (ret_Select == 0) {
+    NXPLOG_TML_E("spi select() Timeout");
+    return -1;
+  } else {
     wait4interrupt();
     ret_Read =
         SpiRead((intptr_t)pDevHandle, pBuffer, totalBtyesToRead - numRead);
     if (ret_Read > 0) {
       if (pBuffer[0] == 0xFF && pBuffer[1] == 0xFF) {
-        // Downgraded log level to DEBUG to avoid noisy error logs on benign spurious IRQs
-        NXPLOG_TML_D("_spi_read() spurious interrupt ignored");
+        NXPLOG_TML_E("_spi_read() could be spurious interrupt");
         return -1;
       }
       numRead += ret_Read;
     } else if (ret_Read == 0) {
-      NXPLOG_TML_E("_spi_read() [hdr]EOF - retrying once");
-      // Retry once after a short delay
-      usleep(5 * 1000);
-      ret_Read =
-          SpiRead((intptr_t)pDevHandle, pBuffer, totalBtyesToRead - numRead);
-      if (ret_Read <= 0) {
-        NXPLOG_TML_E("_spi_read() [hdr]EOF again");
-        return -1;
-      }
-      numRead += ret_Read;
+      NXPLOG_TML_E("_spi_read() [hdr]EOF");
+      return -1;
     } else {
       NXPLOG_TML_E("_spi_read() [hdr] errno : %x", errno);
-      // Retry once on transient errors
-      if (errno == EINTR || errno == EAGAIN) {
-        usleep(5 * 1000);
-        ret_Read = SpiRead((intptr_t)pDevHandle, pBuffer,
-                           totalBtyesToRead - numRead);
-        if (ret_Read <= 0) return -1;
-        numRead += ret_Read;
-      } else {
-        return -1;
-      }
+      return -1;
     }
 
     if (FALSE == bFwDnldFlag) {
@@ -277,14 +260,8 @@ int NfccAltSpiTransport::Read(void* pDevHandle, uint8_t* pBuffer,
       ret_Read =
           SpiRead((intptr_t)pDevHandle, pBuffer, totalBtyesToRead - numRead);
       if (ret_Read != totalBtyesToRead - numRead) {
-        NXPLOG_TML_E("_spi_read() [hdr] errno : %x (retry)", errno);
-        usleep(5 * 1000);
-        ret_Read = SpiRead((intptr_t)pDevHandle, pBuffer,
-                           totalBtyesToRead - numRead);
-        if (ret_Read != totalBtyesToRead - numRead) {
-          return -1;
-        }
-        numRead += ret_Read;
+        NXPLOG_TML_E("_spi_read() [hdr] errno : %x", errno);
+        return -1;
       } else {
         numRead += ret_Read;
       }
@@ -302,27 +279,15 @@ int NfccAltSpiTransport::Read(void* pDevHandle, uint8_t* pBuffer,
     if (ret_Read > 0) {
       numRead += ret_Read;
     } else if (ret_Read == 0) {
-      NXPLOG_TML_E("_spi_read() [pyld] EOF - retrying once");
-      usleep(5 * 1000);
-      ret_Read = SpiRead((intptr_t)pDevHandle, (pBuffer + numRead),
-                         totalBtyesToRead - numRead);
-      if (ret_Read <= 0) return -1;
-      numRead += ret_Read;
+      NXPLOG_TML_E("_spi_read() [pyld] EOF");
+      return -1;
     } else {
       if (FALSE == bFwDnldFlag) {
         NXPLOG_TML_E("_spi_read() [hdr] received");
         phNxpNciHal_print_packet("RECV", pBuffer, NORMAL_MODE_HEADER_LEN);
       }
       NXPLOG_TML_E("_spi_read() [pyld] errno : %x", errno);
-      if (errno == EINTR || errno == EAGAIN) {
-        usleep(5 * 1000);
-        ret_Read = SpiRead((intptr_t)pDevHandle, (pBuffer + numRead),
-                           totalBtyesToRead - numRead);
-        if (ret_Read <= 0) return -1;
-        numRead += ret_Read;
-      } else {
-        return -1;
-      }
+      return -1;
     }
   }
   NXPLOG_TML_D("%s exit", __func__);

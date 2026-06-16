@@ -25,9 +25,15 @@
 #define I2C_ADDRESS 0x28
 #define I2C_BUS "/dev/i2c-1"
 #define SPI_BUS "/dev/spidev7.0"
-#define PIN_INT 23
-#define PIN_ENABLE 24
-#define PIN_FWDNLD 25
+/* FTDI MPSSE GPIO offsets (ADBUS4-7):
+ *   offset 0 = ADBUS4 = GPIO_L0 = VEN/ENABLE
+ *   offset 1 = ADBUS5 = GPIO_L1 = IRQ (input, active high)
+ *   offset 2 = ADBUS6 = GPIO_L2 = FW_DWLD
+ *   offset 3 = ADBUS7 = GPIO_L3 = spare
+ */
+#define FTDI_GPIO_OFFSET_FWDNLD  2
+#define FTDI_GPIO_OFFSET_IRQ     1
+#define FTDI_GPIO_OFFSET_VEN     0
 #define EDGE_NONE 0
 #define EDGE_RISING 1
 #define EDGE_FALLING 2
@@ -122,4 +128,6 @@ class NfccAltTransport : public NfccTransport {
    ** Returns           NFCSTATUS_SUCCESS - on Success/ -1 on Failure
    ****************************************************************************/
   int ConfigurePin();
+  int findFtdiGpioBase();
+  int ftdi_gpio_base;
 };
