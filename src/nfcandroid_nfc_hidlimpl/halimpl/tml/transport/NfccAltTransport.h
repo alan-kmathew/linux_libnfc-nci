@@ -24,7 +24,7 @@
 
 #define I2C_ADDRESS 0x28
 #define I2C_BUS "/dev/i2c-1"
-#define SPI_BUS "/dev/spidev0.0"
+#define SPI_BUS "/dev/spidev7.0"
 #define PIN_INT 23
 #define PIN_ENABLE 24
 #define PIN_FWDNLD 25

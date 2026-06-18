@@ -767,6 +767,12 @@ init_retry:
     phDnldNfc_ReSetHwDevHandle();
   } else {
 force_download:
+#if (PH_NCI_NXP_HAL_ENABLE_FW_DOWNLOAD==FALSE)
+    // Skip FW download on embedded/alt transports without VEN/FWDL GPIO
+    NXPLOG_NCIHAL_D("FW download disabled by build flag; continuing NFC init");
+    wConfigStatus = NFCSTATUS_SUCCESS;
+    phDnldNfc_ReSetHwDevHandle();
+#else
     status = phNxpNciHal_fw_download();
     if (NFCSTATUS_FAILED == status){
       wConfigStatus = NFCSTATUS_FAILED;
@@ -779,6 +785,7 @@ force_download:
       wConfigStatus = NFCSTATUS_SUCCESS;
       NXPLOG_NCIHAL_D("FW download Success");
     }
+#endif
   }
   NfccPowerTracker::getInstance().Initialize();
   /* Call open complete */

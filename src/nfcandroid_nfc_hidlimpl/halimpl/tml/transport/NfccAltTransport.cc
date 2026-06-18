@@ -98,40 +98,15 @@ int NfccAltTransport::Flushdata(void* pDevHandle, uint8_t* pBuffer,
 **
 *******************************************************************************/
 int NfccAltTransport::NfccReset(void* pDevHandle, NfccResetType eType) {
-  int ret = -1;
-  NXPLOG_TML_D("%s, VEN eType %ld", __func__, eType);
+  int ret = 0;  // Return success since GPIO control is handled by FTDI
+  NXPLOG_TML_D("%s, VEN eType %ld (GPIO disabled - using FTDI)", __func__, eType);
 
   if (NULL == pDevHandle) {
     return -1;
   }
-  switch (eType) {
-    case MODE_POWER_OFF:
-      gpio_set_fwdl(0);
-      gpio_set_ven(0);
-      break;
-    case MODE_POWER_ON:
-      gpio_set_fwdl(0);
-      gpio_set_ven(1);
-      break;
-    case MODE_FW_DWNLD_WITH_VEN:
-      gpio_set_fwdl(1);
-      gpio_set_ven(0);
-      gpio_set_ven(1);
-      break;
-    case MODE_FW_DWND_HIGH:
-      gpio_set_fwdl(1);
-      break;
-    case MODE_POWER_RESET:
-      gpio_set_ven(0);
-      gpio_set_ven(1);
-      break;
-    case MODE_FW_GPIO_LOW:
-      gpio_set_fwdl(0);
-      break;
-    default:
-      NXPLOG_TML_E("%s, VEN eType %ld", __func__, eType);
-      return -1;
-  }
+  
+  // GPIO operations disabled - FTDI ADBUS pins handle RST/VEN/IRQ
+  // Keeping mode tracking for compatibility
   if ((eType != MODE_FW_DWNLD_WITH_VEN) && (eType != MODE_FW_DWND_HIGH)) {
     EnableFwDnldMode(false);
   }
@@ -248,30 +223,9 @@ int NfccAltTransport::SemTimedWait() {
 **
 *******************************************************************************/
 int NfccAltTransport::GetIrqState(void* pDevHandle) {
-  int ret = -1;
-
-  NXPLOG_TML_D("%s Enter", __func__);
-  int len;
-  char buf[2];
-
-  if (iInterruptFd <= 0) {
-    NXPLOG_TML_E("Error with interrupt-detect pin (%d)", iInterruptFd);
-    return (-1);
-  }
-
-  // Seek to the start of the file
-  lseek(iInterruptFd, SEEK_SET, 0);
-
-  // Read the field_detect line
-  len = read(iInterruptFd, buf, 2);
-
-  if (len != 2) {
-    NXPLOG_TML_E("Error with interrupt-detect pin (%s)", strerror(errno));
-    return (0);
-  }
-
-  NXPLOG_TML_D("%s exit: state = %d", __func__, (buf[0] != '0'));
-  return (buf[0] != '0');
+  // IRQ state checking disabled - FTDI handles interrupt signaling via SPI
+  NXPLOG_TML_D("%s (GPIO disabled - using FTDI IRQ)", __func__);
+  return 1;  // Always return ready state
 }
 
 int NfccAltTransport::verifyPin(int pin, int isoutput, int edge) {
@@ -391,42 +345,19 @@ int NfccAltTransport::verifyPin(int pin, int isoutput, int edge) {
   return (0);
 }
 void NfccAltTransport::gpio_set_ven(int value) {
-  if (iEnableFd > 0) {
-    if (value == 0) {
-      write(iEnableFd, "0", 1);
-    } else {
-      write(iEnableFd, "1", 1);
-    }
-    usleep(10 * 1000);
-  }
+  // VEN pin control disabled - handled by FTDI ADBUS7 (GPIO_L3)
+  NXPLOG_TML_D("%s: VEN=%d (GPIO disabled)", __func__, value);
 }
 
 void NfccAltTransport::gpio_set_fwdl(int value) {
-  if (iFwDnldFd > 0) {
-    if (value == 0) {
-      write(iFwDnldFd, "0", 1);
-    } else {
-      write(iFwDnldFd, "1", 1);
-    }
-    usleep(10 * 1000);
-  }
+  // FW Download pin control disabled - handled by FTDI ADBUS4 (GPIO_L0)
+  NXPLOG_TML_D("%s: FWDL=%d (GPIO disabled)", __func__, value);
 }
 
 void NfccAltTransport::wait4interrupt(void) {
-  /* Open STREAMS device. */
-  struct pollfd fds[1];
-  fds[0].fd = iInterruptFd;
-  fds[0].events = POLLPRI;
-  int timeout_msecs = -1;  // 100000;
-  int ret;
-  // usleep(500000);
-  while (!GetIrqState(NULL)) {
-    // Wait for an edge on the GPIO pin to get woken up
-    ret = poll(fds, 1, timeout_msecs);
-    if (ret != 1) {
-      NXPLOG_TML_D("wait4interrupt() %d - %s, ", ret, strerror(errno));
-    }
-  }
+  // Interrupt waiting disabled - FTDI ADBUS5 (GPIO_L1) handles IRQ via SPI flow
+  NXPLOG_TML_D("%s (GPIO disabled - using FTDI IRQ)", __func__);
+  usleep(10 * 1000);  // Small delay for compatibility
 }
 
 /*****************************************************************************
@@ -441,12 +372,11 @@ void NfccAltTransport::wait4interrupt(void) {
    ****************************************************************************/
 int NfccAltTransport::ConfigurePin()
 {
-  // Assign IO pins
-  iInterruptFd = verifyPin(PIN_INT, 0, EDGE_RISING);
-  if (iInterruptFd < 0) return (NFCSTATUS_INVALID_DEVICE);
-  iEnableFd = verifyPin(PIN_ENABLE, 1, EDGE_NONE);
-  if (iEnableFd < 0) return (NFCSTATUS_INVALID_DEVICE);
-  iFwDnldFd = verifyPin(PIN_FWDNLD, 1, EDGE_NONE);
-  if (iFwDnldFd < 0) return (NFCSTATUS_INVALID_DEVICE);
+  // GPIO pin configuration disabled - using FTDI ADBUS pins:
+  // IRQ (ADBUS5/GPIO_L1), VEN (ADBUS7/GPIO_L3), RST (ADBUS4/GPIO_L0)
+  NXPLOG_TML_D("ConfigurePin: GPIO disabled, using FTDI MPSSE");
+  iInterruptFd = 0;
+  iEnableFd = 0;
+  iFwDnldFd = 0;
   return NFCSTATUS_SUCCESS;
 }
