@@ -1,19 +1,19 @@
-linux_libnfc-nci
-================
+# NXP linux_libnfc-nci stack
 
-branch NCI2.0_PN7160: Linux NFC stack for PN7160 NCI2.0 based NXP NFC Controller.
-For previous NXP NFC Controllers support (PN7150, PN7120) refer to branch master.
+# SOURCE: branch NCI2.0_PN7160: Linux NFC stack for PN7160 NCI2.0 based NXP NFC Controller.
+# git clone https://github.com/NXPNFCLinux/linux_libnfc-nci.git -b NCI2.0_PN7160
 
-Information about NXP NFC Controller can be found on [NXP website](https://www.nxp.com/products/identification-and-security/nfc/nfc-reader-ics:NFC-READER).
+# Prerequisites:
+# sudo apt install libtool automake autoconf
 
-Further details about the stack [here](https://www.nxp.com/doc/AN13287).
+# Generate the configuration script by executing the bootstrap bash script:
+./bootstrap
 
-Release version
----------------
-- NCI2.0-R1.1 fix limitation about multiple T5T, fix issue with MIFARE Classic read after write, cleanup of alternate transport definition, cleanup of logs 
-- NCI2.0-R1.0 is the first official release of Linux libnfc-nci stack for PN7160
+# Call the newly created configure script enabling the generation of the Makefile
+./configure
 
-Possible problems, known errors and restrictions of R1.1:
----------------------------------------------------------
-- LLCP1.3 support requires OpenSSL Cryptography and SSL/TLS Toolkit (version 1.0.1j or later)
-- To install on 64bit OS, apply patch
+# Build
+make
+
+# Install the library
+sudo make install
