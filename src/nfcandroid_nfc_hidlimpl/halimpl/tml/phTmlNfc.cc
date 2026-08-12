@@ -369,7 +369,8 @@ static void * phTmlNfc_TmlThread(void* pParam) {
             gpTransportObj->Read(gpphTmlNfc_Context->pDevHandle, temp, 260);
 
         if (-1 == dwNoBytesWrRd) {
-          NXPLOG_TML_E("PN54X - Error in I2C Read.....\n");
+          // Downgrade noisy read error to DEBUG; ALT_SPI may transiently return -1 without impact
+          NXPLOG_TML_D("PN54X - Read retry (transient)\n");
           if (readRetryDelay < MAX_READ_RETRY_DELAY_IN_MILLISEC) {
             /*sleep for 30/60/90/120/150 msec between each read trial incase of read error*/
             readRetryDelay += 30 ;

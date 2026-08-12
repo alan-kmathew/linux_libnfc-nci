@@ -22,16 +22,13 @@
 #include <linux/i2c.h>
 #include <poll.h>
 
+/* NOTE: RST/VEN/IRQ are driven by the FTDI MPSSE adapter itself, not by the
+ * host via sysfs GPIO. The sysfs pin plumbing that used to live here (PIN_INT
+ * / PIN_ENABLE / PIN_FWDNLD, verifyPin(), gpio_set_*()) has been removed
+ * rather than left stubbed, so nothing implies this build drives those lines.
+ */
 #define I2C_ADDRESS 0x28
 #define I2C_BUS "/dev/i2c-1"
-#define SPI_BUS "/dev/spidev0.0"
-#define PIN_INT 23
-#define PIN_ENABLE 24
-#define PIN_FWDNLD 25
-#define EDGE_NONE 0
-#define EDGE_RISING 1
-#define EDGE_FALLING 2
-#define EDGE_BOTH 3
 #define CRC_LEN 2
 #define NORMAL_MODE_HEADER_LEN 3
 #define FW_DNLD_HEADER_LEN 2
@@ -45,14 +42,8 @@ class NfccAltTransport : public NfccTransport {
   NfccAltTransport();
   bool_t bFwDnldFlag = false;
   sem_t mTxRxSemaphore;
-  int iEnableFd;
-  int iInterruptFd;
-  int iFwDnldFd;
 
  public:
-  void gpio_set_ven(int value);
-  void gpio_set_fwdl(int value);
-  int verifyPin(int pin, int isoutput, int edge);
   void wait4interrupt(void);
   int SemTimedWait();
   void SemPost();
@@ -100,13 +91,16 @@ class NfccAltTransport : public NfccTransport {
    **
    ** Function         GetIrqState
    **
-   ** Description      Get state of IRQ GPIO
+   ** Description      Get state of IRQ GPIO.
+   **
+   **                  The host does not have visibility of the IRQ line on the
+   **                  FTDI transport, so this always reports "read pending"
+   **                  and the read path relies on the transport instead. Do
+   **                  not treat the result as a real IRQ level.
    **
    ** Parameters       pDevHandle - valid device handle
    **
-   ** Returns          The state of IRQ line i.e. +ve if read is pending else
-   *Zer0.
-   **                  In the case of IOCTL error, it returns -ve value.
+   ** Returns          Always 1.
    **
    *******************************************************************************/
   int GetIrqState(void* pDevHandle);
@@ -115,11 +109,12 @@ class NfccAltTransport : public NfccTransport {
    **
    ** Function         ConfigurePin
    **
-   ** Description      Configure Pins such as IRQ, VEN, Firmware Download
+   ** Description      No-op. IRQ, VEN and Firmware Download are wired to the
+   **                  FTDI MPSSE adapter and are not host-controlled.
    **
    ** Parameters       none
    **
-   ** Returns           NFCSTATUS_SUCCESS - on Success/ -1 on Failure
+   ** Returns           NFCSTATUS_SUCCESS always
    ****************************************************************************/
   int ConfigurePin();
 };

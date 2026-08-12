@@ -41,10 +41,7 @@
 extern phTmlNfc_i2cfragmentation_t fragmentation_enabled;
 extern phTmlNfc_Context_t* gpphTmlNfc_Context;
 
-NfccAltTransport::NfccAltTransport() {
-  iEnableFd = 0;
-  iInterruptFd = 0;
-}
+NfccAltTransport::NfccAltTransport() {}
 
 /*******************************************************************************
 **
@@ -98,40 +95,15 @@ int NfccAltTransport::Flushdata(void* pDevHandle, uint8_t* pBuffer,
 **
 *******************************************************************************/
 int NfccAltTransport::NfccReset(void* pDevHandle, NfccResetType eType) {
-  int ret = -1;
-  NXPLOG_TML_D("%s, VEN eType %ld", __func__, eType);
+  int ret = 0;  // Return success since GPIO control is handled by FTDI
+  NXPLOG_TML_D("%s, VEN eType %ld (GPIO disabled - using FTDI)", __func__, eType);
 
   if (NULL == pDevHandle) {
     return -1;
   }
-  switch (eType) {
-    case MODE_POWER_OFF:
-      gpio_set_fwdl(0);
-      gpio_set_ven(0);
-      break;
-    case MODE_POWER_ON:
-      gpio_set_fwdl(0);
-      gpio_set_ven(1);
-      break;
-    case MODE_FW_DWNLD_WITH_VEN:
-      gpio_set_fwdl(1);
-      gpio_set_ven(0);
-      gpio_set_ven(1);
-      break;
-    case MODE_FW_DWND_HIGH:
-      gpio_set_fwdl(1);
-      break;
-    case MODE_POWER_RESET:
-      gpio_set_ven(0);
-      gpio_set_ven(1);
-      break;
-    case MODE_FW_GPIO_LOW:
-      gpio_set_fwdl(0);
-      break;
-    default:
-      NXPLOG_TML_E("%s, VEN eType %ld", __func__, eType);
-      return -1;
-  }
+  
+  // GPIO operations disabled - FTDI ADBUS pins handle RST/VEN/IRQ
+  // Keeping mode tracking for compatibility
   if ((eType != MODE_FW_DWNLD_WITH_VEN) && (eType != MODE_FW_DWND_HIGH)) {
     EnableFwDnldMode(false);
   }
@@ -239,214 +211,44 @@ int NfccAltTransport::SemTimedWait() {
 **
 ** Function         GetIrqState
 **
-** Description      Get state of IRQ GPIO
+** Description      Get state of IRQ GPIO.
+**
+**                  The IRQ line is wired to the FTDI adapter and is not
+**                  visible to the host, so there is no level to report. This
+**                  always claims a read is pending; the read path relies on
+**                  the transport rather than on this value.
 **
 ** Parameters       pDevHandle - valid device handle
 **
-** Returns          The state of IRQ line i.e. +ve if read is pending else Zer0.
-**                  In the case of IOCTL error, it returns -ve value.
+** Returns          Always 1.
 **
 *******************************************************************************/
 int NfccAltTransport::GetIrqState(void* pDevHandle) {
-  int ret = -1;
-
-  NXPLOG_TML_D("%s Enter", __func__);
-  int len;
-  char buf[2];
-
-  if (iInterruptFd <= 0) {
-    NXPLOG_TML_E("Error with interrupt-detect pin (%d)", iInterruptFd);
-    return (-1);
-  }
-
-  // Seek to the start of the file
-  lseek(iInterruptFd, SEEK_SET, 0);
-
-  // Read the field_detect line
-  len = read(iInterruptFd, buf, 2);
-
-  if (len != 2) {
-    NXPLOG_TML_E("Error with interrupt-detect pin (%s)", strerror(errno));
-    return (0);
-  }
-
-  NXPLOG_TML_D("%s exit: state = %d", __func__, (buf[0] != '0'));
-  return (buf[0] != '0');
-}
-
-int NfccAltTransport::verifyPin(int pin, int isoutput, int edge) {
-  char buf[40];
-  // Check if gpio pin has already been created
-  int hasGpio = 0;
-  NXPLOG_TML_D("%s Enter", __func__);
-  sprintf(buf, "/sys/class/gpio/gpio%d", pin);
-  NXPLOG_TML_D("Pin %s\n", buf);
-  int fd = open(buf, O_RDONLY);
-  if (fd <= 0) {
-    // Pin not exported yet
-    NXPLOG_TML_D("Create pin %s\n", buf);
-    if ((fd = open("/sys/class/gpio/export", O_WRONLY)) > 0) {
-      sprintf(buf, "%d", pin);
-      if (write(fd, buf, strlen(buf)) == strlen(buf)) {
-        hasGpio = 1;
-        usleep(100 * 1000);
-      }
-    } else {
-      NXPLOG_TML_E("open failed for /sys/class/gpio/export\n");
-      return -1;
-    }
-  } else {
-    NXPLOG_TML_E("System already has pin %s\n", buf);
-    hasGpio = 1;
-  }
-  close(fd);
-
-  if (hasGpio) {
-    // Make sure it is an output
-    sprintf(buf, "/sys/class/gpio/gpio%d/direction", pin);
-    NXPLOG_TML_D("Direction %s\n", buf);
-    fd = open(buf, O_WRONLY);
-    if (fd <= 0) {
-      NXPLOG_TML_E("Could not open direction port '%s' (%s)", buf,
-                   strerror(errno));
-      return -1;
-    } else {
-      if (isoutput) {
-        if (write(fd, "out", 3) == 3) {
-          NXPLOG_TML_D("Pin %d now an output\n", pin);
-        }
-        close(fd);
-
-        // Open pin and make sure it is off
-        sprintf(buf, "/sys/class/gpio/gpio%d/value", pin);
-        fd = open(buf, O_RDWR);
-        if (fd <= 0) {
-        }
-        close(fd);
-
-        // Open pin and make sure it is off
-        sprintf(buf, "/sys/class/gpio/gpio%d/value", pin);
-        fd = open(buf, O_RDWR);
-        if (fd <= 0) {
-          NXPLOG_TML_E("Could not open value port '%s' (%s)", buf,
-                       strerror(errno));
-          return -1;
-        } else {
-          if (write(fd, "0", 1) == 1) {
-            NXPLOG_TML_D("Pin %d now off\n", pin);
-          }
-          return (fd);  // Success
-        }
-      } else {
-        if (write(fd, "in", 2) == 2) {
-          NXPLOG_TML_D("Pin %d now an input\n", pin);
-        }
-        close(fd);
-
-        if (edge != EDGE_NONE) {
-          // Open pin edge control
-          sprintf(buf, "/sys/class/gpio/gpio%d/edge", pin);
-          NXPLOG_TML_D("Edge %s\n", buf);
-          fd = open(buf, O_RDWR);
-          if (fd <= 0) {
-            NXPLOG_TML_E("Could not open edge port '%s' (%s)", buf,
-                         strerror(errno));
-            return -1;
-          } else {
-            char* edge_str = "none";
-            switch (edge) {
-              case EDGE_RISING:
-                edge_str = "rising";
-                break;
-              case EDGE_FALLING:
-                edge_str = "falling";
-                break;
-              case EDGE_BOTH:
-                edge_str = "both";
-                break;
-            }
-            int l = strlen(edge_str);
-            NXPLOG_TML_D("Edge-string %s - %d\n", edge_str, l);
-            if (write(fd, edge_str, l) == l) {
-              NXPLOG_TML_D("Pin %d trigger on %s\n", pin, edge_str);
-            }
-            close(fd);
-          }
-        }
-
-        // Open pin
-        sprintf(buf, "/sys/class/gpio/gpio%d/value", pin);
-        NXPLOG_TML_D("Value %s\n", buf);
-        fd = open(buf, O_RDONLY);
-        if (fd <= 0) {
-          NXPLOG_TML_E("Could not open value port '%s' (%s)", buf,
-                       strerror(errno));
-          return -1;
-        } else {
-          return (fd);  // Success
-        }
-      }
-    }
-  }
-  return (0);
-}
-void NfccAltTransport::gpio_set_ven(int value) {
-  if (iEnableFd > 0) {
-    if (value == 0) {
-      write(iEnableFd, "0", 1);
-    } else {
-      write(iEnableFd, "1", 1);
-    }
-    usleep(10 * 1000);
-  }
-}
-
-void NfccAltTransport::gpio_set_fwdl(int value) {
-  if (iFwDnldFd > 0) {
-    if (value == 0) {
-      write(iFwDnldFd, "0", 1);
-    } else {
-      write(iFwDnldFd, "1", 1);
-    }
-    usleep(10 * 1000);
-  }
+  NXPLOG_TML_D("%s: IRQ is FTDI-controlled, reporting ready", __func__);
+  return 1;
 }
 
 void NfccAltTransport::wait4interrupt(void) {
-  /* Open STREAMS device. */
-  struct pollfd fds[1];
-  fds[0].fd = iInterruptFd;
-  fds[0].events = POLLPRI;
-  int timeout_msecs = -1;  // 100000;
-  int ret;
-  // usleep(500000);
-  while (!GetIrqState(NULL)) {
-    // Wait for an edge on the GPIO pin to get woken up
-    ret = poll(fds, 1, timeout_msecs);
-    if (ret != 1) {
-      NXPLOG_TML_D("wait4interrupt() %d - %s, ", ret, strerror(errno));
-    }
-  }
+  // Interrupt waiting disabled - FTDI ADBUS5 (GPIO_L1) handles IRQ via SPI flow
+  NXPLOG_TML_D("%s (GPIO disabled - using FTDI IRQ)", __func__);
+  usleep(10 * 1000);  // Small delay for compatibility
 }
 
 /*****************************************************************************
    **
    ** Function         ConfigurePin
    **
-   ** Description      Configure Pins such as IRQ, VEN, Firmware Download
+   ** Description      No-op. IRQ, VEN and Firmware Download are wired to the
+   **                  FTDI MPSSE adapter and are not host-controlled.
    **
    ** Parameters       none
    **
-   ** Returns           NFCSTATUS_SUCCESS - on Success/ -1 on Failure
+   ** Returns           NFCSTATUS_SUCCESS always
    ****************************************************************************/
 int NfccAltTransport::ConfigurePin()
 {
-  // Assign IO pins
-  iInterruptFd = verifyPin(PIN_INT, 0, EDGE_RISING);
-  if (iInterruptFd < 0) return (NFCSTATUS_INVALID_DEVICE);
-  iEnableFd = verifyPin(PIN_ENABLE, 1, EDGE_NONE);
-  if (iEnableFd < 0) return (NFCSTATUS_INVALID_DEVICE);
-  iFwDnldFd = verifyPin(PIN_FWDNLD, 1, EDGE_NONE);
-  if (iFwDnldFd < 0) return (NFCSTATUS_INVALID_DEVICE);
+  /* Nothing to configure: IRQ (ADBUS5/GPIO_L1), VEN (ADBUS7/GPIO_L3) and
+   * RST (ADBUS4/GPIO_L0) are driven by the FTDI MPSSE adapter. */
+  NXPLOG_TML_D("%s: pins are FTDI-controlled, nothing to do", __func__);
   return NFCSTATUS_SUCCESS;
 }
