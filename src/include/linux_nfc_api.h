@@ -761,6 +761,21 @@ extern void nfcHce_deregisterHceCallback();
 extern int nfcHce_sendCommand(unsigned char* command, unsigned int command_length);
 
 /**
+* \brief Configure a local NDEF tag for T4T card emulation.
+*        The NFA stack handles the T4T protocol automatically.
+*        Must be called BEFORE doEnableDiscovery.
+* \param p_ndef_data:   Persistent NDEF message buffer
+* \param ndef_cur_size: Current NDEF message length
+* \param ndef_max_size: Max NDEF buffer size
+* \param read_only:     1 for read-only, 0 for read-write
+* \return 0 if success, otherwise failed.
+*/
+extern int nfcHce_configureLocalTag(unsigned char* p_ndef_data,
+                                    unsigned short ndef_cur_size,
+                                    unsigned short ndef_max_size,
+                                    int read_only);
+
+/**
 * \brief register T3T identifier
 * \param id:  T3T identifier value.
 * \param length:  T3T identifier size.

@@ -21,6 +21,7 @@
 #include "nativeNfcSnep.h"
 #include "nativeNfcHandover.h"
 #include "nfa_api.h"
+#include "nfa_ce_api.h"
 #include "nativeNdef.h"
 #include "nativeNfcTag.h"
 #include "ndef_utils.h"
@@ -295,6 +296,22 @@ int nfcHce_sendCommand(unsigned char* command, unsigned int command_length)
     }else {
         return NFA_STATUS_FAILED;
     }
+}
+
+int nfcHce_configureLocalTag(unsigned char* p_ndef_data,
+                             unsigned short ndef_cur_size,
+                             unsigned short ndef_max_size,
+                             int read_only)
+{
+    /* T4T is carried over ISO-DEP */
+    tNFA_STATUS status = NFA_CeConfigureLocalTag(
+        NFA_PROTOCOL_MASK_ISO_DEP,
+        (uint8_t*)p_ndef_data,
+        (uint16_t)ndef_cur_size,
+        (uint16_t)ndef_max_size,
+        read_only ? true : false,
+        0, NULL);
+    return (status == NFA_STATUS_OK) ? 0 : -1;
 }
 
 int nfcHo_registerCallback(nfcHandoverCallback_t *callback)
