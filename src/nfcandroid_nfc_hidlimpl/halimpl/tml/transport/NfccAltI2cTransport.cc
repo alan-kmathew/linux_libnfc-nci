@@ -275,9 +275,7 @@ void NfccAltI2cTransport::Close(void* pDevHandle) {
   if (NULL != pDevHandle) {
     close((intptr_t)pDevHandle);
   }
-  if (iEnableFd) close(iEnableFd);
-  if (iInterruptFd) close(iInterruptFd);
-  if (iFwDnldFd) close(iFwDnldFd);
+  /* No GPIO fds to close - RST/VEN/IRQ are FTDI-controlled. */
   NXPLOG_TML_D("%s exit", __func__);
   return;
 }
