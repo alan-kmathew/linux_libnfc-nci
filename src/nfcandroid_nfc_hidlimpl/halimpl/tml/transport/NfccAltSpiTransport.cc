@@ -33,6 +33,8 @@
 #include "phNxpNciHal_utils.h"
 #include <linux/spi/spidev.h>
 #define PREFIX_LENGTH 1
+/* Fallback used when NXP_NFC_DEV_NODE does not name a spidev node. */
+#define SPI_BUS_DEFAULT "/dev/spidev7.0"
 #define SPI_BUS_SPEED 5000000
 #define SPI_BITS_PER_WORD 8
 #define WRITE_PREFIX_ON_WRITE (0x7F)
@@ -67,12 +69,26 @@ NFCSTATUS NfccAltSpiTransport::OpenAndConfigure(pphTmlNfc_Config_t pConfig,
   status_value = ConfigurePin();
   if(status_value == -1)
     return NFCSTATUS_INVALID_DEVICE;
-  NXPLOG_TML_D("NFCHW - open SPI bus - %s\n", SPI_BUS);
+
+  /* Take the SPI device node from NXP_NFC_DEV_NODE when it names a spidev
+   * device. Older configs still carry the I2C-era default (/dev/nxpnfc), so
+   * fall back rather than failing to open. */
+  const char* spiDevNode = SPI_BUS_DEFAULT;
+  if (pConfig != NULL && pConfig->pDevName != NULL &&
+      !strncmp((const char*)pConfig->pDevName, "/dev/spidev",
+               strlen("/dev/spidev"))) {
+    spiDevNode = (const char*)pConfig->pDevName;
+  } else {
+    NXPLOG_TML_D("NXP_NFC_DEV_NODE is not a spidev node, using default %s",
+                 SPI_BUS_DEFAULT);
+  }
+  NXPLOG_TML_D("NFCHW - open SPI bus - %s\n", spiDevNode);
 
   // SPI bus
-  Fd = open(SPI_BUS, O_RDWR | O_NOCTTY);
+  Fd = open(spiDevNode, O_RDWR | O_NOCTTY);
   if (Fd < 0) {
-    NXPLOG_TML_E("Could not open SPI bus '%s' (%s)", SPI_BUS, strerror(errno));
+    NXPLOG_TML_E("Could not open SPI bus '%s' (%s)", spiDevNode,
+                 strerror(errno));
     Close(NULL);
     return (NFCSTATUS_INVALID_DEVICE);
   }

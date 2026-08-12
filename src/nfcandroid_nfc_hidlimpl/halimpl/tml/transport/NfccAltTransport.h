@@ -29,7 +29,6 @@
  */
 #define I2C_ADDRESS 0x28
 #define I2C_BUS "/dev/i2c-1"
-#define SPI_BUS "/dev/spidev7.0"
 #define CRC_LEN 2
 #define NORMAL_MODE_HEADER_LEN 3
 #define FW_DNLD_HEADER_LEN 2
