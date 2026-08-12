@@ -768,7 +768,17 @@ init_retry:
   } else {
 force_download:
 #if (PH_NCI_NXP_HAL_ENABLE_FW_DOWNLOAD==FALSE)
-    // Skip FW download on embedded/alt transports without VEN/FWDL GPIO
+    /* Skip FW download on embedded/alt transports without VEN/FWDL GPIO.
+     * This label is also reached via goto when the NFCC never came out of
+     * standby (sIsForceFwDownloadReqd). In that case the caller has already
+     * set wConfigStatus to FAILED and there is no recovery available here,
+     * so the open must still be reported as failed. */
+    if (sIsForceFwDownloadReqd) {
+      NXPLOG_NCIHAL_E(
+          "NFCC unresponsive and FW download is disabled; aborting open");
+      wConfigStatus = NFCSTATUS_FAILED;
+      goto clean_and_return;
+    }
     NXPLOG_NCIHAL_D("FW download disabled by build flag; continuing NFC init");
     wConfigStatus = NFCSTATUS_SUCCESS;
     phDnldNfc_ReSetHwDevHandle();

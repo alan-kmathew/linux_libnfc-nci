@@ -253,9 +253,12 @@ int NfccAltSpiTransport::Read(void* pDevHandle, uint8_t* pBuffer,
       }
       numRead += ret_Read;
     } else {
-      NXPLOG_TML_E("_spi_read() [hdr] errno : %x", errno);
+      /* Capture errno before logging - the log call performs I/O and is not
+       * guaranteed to preserve it. */
+      int saved_errno = errno;
+      NXPLOG_TML_E("_spi_read() [hdr] errno : %x", saved_errno);
       // Retry once on transient errors
-      if (errno == EINTR || errno == EAGAIN) {
+      if (saved_errno == EINTR || saved_errno == EAGAIN) {
         usleep(5 * 1000);
         ret_Read = SpiRead((intptr_t)pDevHandle, pBuffer,
                            totalBtyesToRead - numRead);
@@ -309,12 +312,15 @@ int NfccAltSpiTransport::Read(void* pDevHandle, uint8_t* pBuffer,
       if (ret_Read <= 0) return -1;
       numRead += ret_Read;
     } else {
+      /* Capture errno before logging - phNxpNciHal_print_packet() and the log
+       * calls below perform I/O and are not guaranteed to preserve it. */
+      int saved_errno = errno;
       if (FALSE == bFwDnldFlag) {
         NXPLOG_TML_E("_spi_read() [hdr] received");
         phNxpNciHal_print_packet("RECV", pBuffer, NORMAL_MODE_HEADER_LEN);
       }
-      NXPLOG_TML_E("_spi_read() [pyld] errno : %x", errno);
-      if (errno == EINTR || errno == EAGAIN) {
+      NXPLOG_TML_E("_spi_read() [pyld] errno : %x", saved_errno);
+      if (saved_errno == EINTR || saved_errno == EAGAIN) {
         usleep(5 * 1000);
         ret_Read = SpiRead((intptr_t)pDevHandle, (pBuffer + numRead),
                            totalBtyesToRead - numRead);
